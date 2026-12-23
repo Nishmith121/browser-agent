@@ -26,5 +26,6 @@ export default defineManifest({
     { matches: ["http://localhost:8080/*"], js: ["src/content/index.ts"], run_at: "document_idle" },
   ],
   side_panel: { default_path: "src/sidepanel/index.html" },
-  action: { default_title: "PrivaSight" },
+  icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
+  action: { default_title: "PrivaSight", default_icon: { 16: "icons/16.png", 32: "icons/32.png" } },
 });

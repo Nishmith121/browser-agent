@@ -1,69 +1,106 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <title>PrivaSight</title>
-    <style>
-      body { font-family: system-ui, sans-serif; margin: 0; padding: 10px; font-size: 13px; }
-      button { padding: 6px 12px; }
-      img { width: 100%; border: 1px solid #ccc; margin-top: 8px; }
-      #err { color: #b00; }
-      #guard { color: #b00; font-weight: bold; }
-      table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-      td, th { border-bottom: 1px solid #ddd; text-align: left; padding: 2px 4px; }
-      fieldset { margin: 8px 0; border: 1px solid #ccc; }
-      fieldset input { margin: 2px 6px 2px 0; }
-      .step { border-top: 1px solid #ddd; padding: 4px 0; font-size: 12px; }
-      .step img { max-width: 220px; margin: 0; }
-      pre { background: #f4f4f4; padding: 6px; overflow: auto; max-height: 260px; font-size: 11px; }
-    </style>
+    <link rel="stylesheet" href="./panel.css" />
   </head>
   <body>
-    <h3>PrivaSight</h3>
-    <fieldset>
-      <legend>Secrets (kept in memory on this device, never sent)</legend>
-      <input id="secret-password" type="password" placeholder="PASSWORD" autocomplete="off" />
-      <input id="secret-otp" type="password" placeholder="OTP" autocomplete="off" />
-      <button id="save-secrets">Save</button> <button id="clear-secrets">Clear</button>
-      <span id="vault-info"></span>
-    </fieldset>
-    <fieldset>
-      <legend>Task</legend>
-      <input id="task" style="width: 100%; box-sizing: border-box" placeholder="e.g. Log in with {PASSWORD} as user00" />
-      <button id="start">Start</button> <button id="stop" disabled>Stop</button>
-      <span id="status"></span>
-      <div id="reply-box" style="display: none; margin-top: 6px">
-        <input id="reply" style="width: 100%; box-sizing: border-box" placeholder="Your answer (it is checked for personal data before it is sent)" />
-        <button id="send-reply">Answer</button>
+    <header>
+      <img class="logo" src="/icons/48.png" alt="" />
+      <div>
+        <h1>PrivaSight</h1>
+        <p id="server" data-state="wait">Checking the AI server…</p>
+      </div>
+    </header>
+    <details id="settings">
+      <summary>Settings</summary>
+      <div class="body">
+        <button id="allow-site" class="wide">Allow the current site</button>
+        <label class="check"><input type="checkbox" id="set-places" /> <span>Hide place names<small>Addresses are always hidden. Turn off on public pages.</small></span></label>
+        <label>Server URL <input id="set-server" /></label>
+        <div class="pair">
+          <label>Step limit <input id="set-steps" type="number" min="1" max="30" /></label>
+          <label>Step timeout (s) <input id="set-timeout" type="number" min="5" max="600" /></label>
+        </div>
+        <label>Allowed sites, one per line <textarea id="set-origins" rows="3" placeholder="https://example.com"></textarea></label>
+        <small><code>http://localhost:8080</code> is always allowed. The agent never acts anywhere else.</small>
+        <div class="row"><button id="save-settings" class="primary">Save settings</button> <button id="reset-settings">Reset</button></div>
+        <p id="settings-msg" role="status"></p>
+      </div>
+    </details>
+
+    <div id="site" hidden>
+      <span id="site-text"></span>
+      <button id="site-allow">Allow this site</button>
+    </div>
+
+    <section>
+      <div class="head">
+        <label for="task" class="title">What should the agent do?</label>
+        <button id="clear-panel" title="Clear the task, steps and picture. Saved passwords and settings stay.">Clear panel</button>
+      </div>
+      <input id="task" placeholder="Change my mobile number to 9876543210 and save the changes" autocomplete="off" />
+      <div class="row">
+        <button id="start" class="primary">Start</button>
+        <button id="stop" disabled>Stop</button>
+        <button id="capture" class="push" title="Look at the page once. Nothing is sent.">Capture &amp; mark</button>
+      </div>
+      <p id="err" role="alert"></p>
+      <p id="guard" role="alert"></p>
+    </section>
+
+    <section id="run" hidden>
+      <ol id="loop" aria-label="Agent loop">
+        <li data-phase="see"><b>See</b><small>the page</small></li>
+        <li data-phase="hide"><b>Hide</b><small>private data</small></li>
+        <li data-phase="check"><b>Check</b><small>for leaks</small></li>
+        <li data-phase="ask"><b>Ask</b><small>the AI</small></li>
+        <li data-phase="act"><b>Act</b><small>on the page</small></li>
+      </ol>
+      <p id="banner" role="status"></p>
+      <span id="status" hidden></span>
+      <div id="reply-box" style="display: none">
+        <input id="reply" placeholder="Your answer" aria-label="Your answer" />
+        <button id="send-reply" class="primary">Answer</button>
+        <small>Checked for personal data before it is sent.</small>
       </div>
       <div id="log"></div>
-    </fieldset>
-    <details>
-      <summary>Settings</summary>
-      <fieldset>
-        <legend>Agent</legend>
-        <label>Server URL <input id="set-server" style="width: 100%; box-sizing: border-box" /></label>
-        <label>Step limit <input id="set-steps" type="number" min="1" max="30" style="width: 70px" /></label>
-        <label>Step timeout (s) <input id="set-timeout" type="number" min="5" max="600" style="width: 70px" /></label>
-        <p style="margin: 6px 0 2px">Allowed origins (one per line). <code>http://localhost:8080</code> is always allowed; the agent never acts anywhere else.</p>
-        <textarea id="set-origins" rows="3" style="width: 100%; box-sizing: border-box" placeholder="https://example.com"></textarea>
-        <button id="save-settings">Save</button> <button id="reset-settings">Reset</button>
-        <span id="settings-msg"></span>
-      </fieldset>
-    </details>
-    <button id="capture">Capture &amp; mark</button>
-    <label><input type="checkbox" id="privacy" checked /> Privacy view</label>
-    <span id="info"></span>
-    <p id="err"></p>
-    <p id="guard"></p>
-    <img id="shot" alt="Redacted screenshot (what would be sent)" />
-    <div id="privacy-box">
-      <h4>Regions painted over</h4>
-      <table id="regions"></table>
-      <h4>Outgoing JSON (exactly what would leave the device)</h4>
-      <pre id="json"></pre>
-    </div>
-    <table id="els"></table>
+    </section>
+
+    <section id="view">
+      <div class="head">
+        <h2 id="view-title">What the AI can see</h2>
+        <label class="check"><input type="checkbox" id="privacy" checked /> <span>Privacy view</span></label>
+      </div>
+      <p id="empty">Press <b>Capture &amp; mark</b> to see the page the way the AI would: private details covered, controls numbered.</p>
+      <ul id="hidden-count" hidden></ul>
+      <img id="shot" alt="Redacted screenshot (what would be sent)" hidden />
+      <p id="info"></p>
+      <div id="privacy-box">
+        <h4>Regions painted over</h4>
+        <table id="regions"></table>
+        <h4>Outgoing JSON (exactly what would leave the device)</h4>
+        <pre id="json"></pre>
+      </div>
+      <table id="els"></table>
+      <label class="check"><input type="checkbox" id="tech" /> <span>Show technical details</span></label>
+    </section>
+
+    <section>
+      <h2>Passwords and codes</h2>
+      <p class="hint">Kept in memory on this device, never sent. The AI only knows their names.</p>
+      <div class="pair">
+        <input id="secret-password" type="password" placeholder="PASSWORD" aria-label="Password" autocomplete="off" />
+        <input id="secret-otp" type="password" placeholder="OTP" aria-label="One-time code" autocomplete="off" />
+        <input id="secret-name" placeholder="Other name, e.g. badge" aria-label="Name of another secret" autocomplete="off" />
+        <input id="secret-value" type="password" placeholder="Its value" aria-label="Value of the other secret" autocomplete="off" />
+      </div>
+      <div class="row">
+        <button id="save-secrets">Save</button> <button id="clear-secrets">Clear</button>
+        <span id="vault-info"></span>
+      </div>
+    </section>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
