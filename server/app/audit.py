@@ -13,7 +13,8 @@ _SAFE = re.compile(r"[^A-Za-z0-9_-]")
 
 
 def _dir(session_id: str):
-    return config.LOG_DIR / _SAFE.sub("_", session_id)[:64]
+    # Never the log folder itself: an empty id would make end_session delete every session.
+    return config.LOG_DIR / (_SAFE.sub("_", session_id)[:64] or "unnamed")
 
 
 def log_request(req: StepRequest, raw_reply: str | None = None, action: dict | None = None) -> None:
@@ -32,6 +33,8 @@ def log_request(req: StepRequest, raw_reply: str | None = None, action: dict | N
 
 
 def end_session(session_id: str) -> bool:
+    if not session_id:
+        return False
     d = _dir(session_id)
     if d.exists():
         shutil.rmtree(d)

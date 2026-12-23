@@ -55,6 +55,25 @@ def test_typed_pii_rejected_but_placeholders_allowed():
         parse_action('{"type":"type","element_id":1,"text":"9876543210"}', r)
 
 
+def test_ending_a_session_without_an_id_keeps_the_other_logs(client, tmp_path):
+    (tmp_path / "s1").mkdir()
+    for body in ({}, {"session_id": ""}):
+        assert client.post("/v1/session/end", json=body).json() == {"cleared": False}
+    assert (tmp_path / "s1").exists()
+    assert client.post("/v1/session/end", json={"session_id": "s1"}).json() == {"cleared": True}
+    assert tmp_path.exists() and not (tmp_path / "s1").exists()
+
+
+def test_only_the_extension_may_call_from_a_browser(client):
+    def allowed(origin):
+        h = {"Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}
+        return client.options("/v1/session/end", headers=h).headers.get("access-control-allow-origin")
+
+    ext = "chrome-extension://" + "abcdefghijklmnop" * 2
+    assert allowed(ext) == ext
+    assert allowed("https://example.com") is None
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "LOG_DIR", tmp_path)
