@@ -155,14 +155,50 @@ Person entities on held-out synthetic UI text (names and templates unseen in tra
 In the browser the fine-tune did not change name recall (98.9% before and after: the Phase 5 heuristics already recovered the persona names); the int8 model matches PyTorch and has the same size (108 MB).
 <!-- tables:end -->
 
+## Privacy holes outside the test sites (found and fixed in Phase 11)
+
+The numbers above are measured on six synthetic sites. A review after Phase 10 found page structures those sites do not contain, where
+the Phase 10 build **did** send personal data: iframes, shadow DOM, `<select>` values, names only in the title or an aria-label, names
+after the NER model's 512-token window, and images beyond the third. `eval/phase11_check.mjs` reproduces each one; it also checks the agent loop. The
+Phase 10 build fails 18 of its 19 checks (one of them intermittently); the current build passes all 19.
+
+The fixes do not change the results on this page: the same 225 captures were taken with the old and the new build, and all 225 payloads,
+region lists and redacted screenshots are byte-identical. "0 leaks" therefore means *0 leaks on these sites*, not on every web page.
+
+## Real websites (Phase 12)
+
+`eval/realsites.mjs` opens 20 public pages (news, documentation, shops, government, reference) and 14 control demos, once each. It
+tests the extension only. **No model ran, so this is not task success on real sites.** Linux container, 2 CPUs.
+
+| | Phase 11 build | Phase 12 build |
+|---|---|---|
+| Pages captured without an error or a guard block | 20 of 20 | 20 of 20 |
+| Actions that had the intended effect | 6 of 14 | **14 of 14** |
+| Controls with a name the model can read | 642 of 695 (92%) | 675 of 687 (98%) |
+| Regions painted as a name | 177 | 127 |
+| Median time per new page | 2.3 s | 1.9 s |
+
+Actions that work now: three rich text editors (Lexical, ProseMirror, Trix), ARIA checkbox, switch and radio group, links meant for a new
+tab, and scrolling inside a panel. There is no ground truth for real pages, so recall there is not known; the drop in painted names was
+checked by eye on six pages (menu words such as "HTML", "Small" and "Earth" had been hidden). Most control demos were chosen before
+the fixes (wrong addresses were replaced, and two editors were added later); the fixes were made with these pages in view, so other sites will do worse.
+
+One serious leak was found: the screenshot shows whatever tab is in front, so if the user changed tabs during a task, that tab was sent
+without redaction (99% of the picture in the test). It is fixed and tested (`eval/phase11_check.mjs`).
+
+On the synthetic sites, recall is unchanged (927/930, 0 leaks) and precision rose from 95.2% to 95.7% (same container). 195 of the 225
+captures are byte-identical to the Phase 10 build. The other 30 (HR leave form, hospital appointments) differ in one label: "DD/MM/YYYY"
+is no longer hidden as a name. The live task-success runs above used the old label and were not repeated.
+
 ## Not done, stated plainly
 
 - **A live run of the clean-trained adapter** (the control that would show whether the live gain is redaction-awareness or task learning).
-  It needs the clean adapter from Phase 7 served by `serve_hf.py` and one more `run_eval.py` condition.
+  Everything is prepared (condition `qwen3vl-2b-loraclean-redacted`, see `training/README.md`), but it needs a GPU session.
 - **Qwen3-VL-4B/8B and GUI-Owl-1.5 baselines.** These were not run because the models do not fit the 4 GB laptop GPU. They are defined in `eval/conditions.yaml`.
 - **Task success per ablation layer.** Recall is ablated, but task success is not, because that needs a separate build per layer and about 3 hours of model time each.
 - **Offline grounding on ScreenSpot and the Mind2Web test split.** This was not run. Only 9 Mind2Web steps are in the held-out set.
 - **NER int8 vs fp32 in the browser, and 2B/4B/8B server runtimes.** These were not measured. NER fp16 on WebGPU was measured with the Phase 5 model only.
+- **Task success on real websites.** Only perception and single actions were measured. The real evidence for the model is 9 Mind2Web steps.
 - **Firefox.** It was not attempted (see `FIREFOX.md`).
 
 ## Where each number comes from

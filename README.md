@@ -83,10 +83,13 @@ Then in Chrome:
 3. Click **Capture & mark** to see the Privacy view: the redacted screenshot, the regions painted over, and the exact JSON that would leave the device.
 4. Run a task. Open `http://localhost:8080/demobank/profile?p=1`, enter `Change my mobile number to 9876543210 and save the changes`
    and click **Start**. The Qwen3-VL-2B baseline completes this task in 3 of 3 runs. For a login task, put the persona's password
-   (synthetic, in `testsites/personas.json`) under *Secrets* and ask, for example, `Log in to DemoBank as user00 using the stored password`.
+   (synthetic, in `testsites/personas.json`) under *Secrets*, press **Save** and ask, for example, `Log in to DemoBank as user00 using the stored password`.
    The 2B model often fails logins (see `docs/RESULTS.md`), but nothing private is sent either way.
 
 Logins are `user00` … `user49`. Add `?p=<id>` to a page to see that persona, and `&v=dark|serif|large|shift` for layout variants.
+Other secrets can be stored under a name of your choice (for example `badge`); the model then asks for `{SECRET:badge}`.
+To use another website, open it and press **Settings > Allow the current site**. On public pages you can also turn off *Hide place names*.
+Start with low-risk public sites and check **Capture & mark** first (see `docs/RESULTS.md`, real websites).
 Settings (side panel) holds the server URL, step limit, step timeout and extra allowed origins.
 
 No GPU and no model? Use the scripted model for plumbing: run `python -m uvicorn fake_vlm:app --port 11435` in `eval/` and start the
@@ -102,7 +105,7 @@ cd training && python -m pytest tests -q && cd ..
 cd extension && npm run typecheck && npm test && cd ..
 
 cd eval
-python run_all.py --passes 2      # the full acceptance suite twice: builds, unit tests, Phase 1-5 and 9 browser checks
+python run_all.py --passes 2      # the full acceptance suite twice: builds, unit tests, Phase 1-5, 9 and 11 browser checks
                                   # (about 10 min per pass, no GPU; starts the test sites, a scripted model and its own server)
 ```
 
@@ -136,6 +139,7 @@ pointed at it running, run `cd eval && node record_demo.mjs`. This writes `eval/
   and **serve base + adapter for the live task-success run** (`privasight_serve.ipynb`, which uses `training/serve_hf.py` and a tunnel).
   After the notebook prints the URL:
   `LORA_BASE_URL=<url>/v1 python eval/run_eval.py --conditions qwen3vl-2b-hf-clean,qwen3vl-2b-hf-redacted,qwen3vl-2b-lora-redacted`.
+  The open control experiment (clean-trained adapter, live) is `--conditions qwen3vl-2b-loraclean-redacted`.
 - **Indian-name NER** (CPU is enough, about 70 minutes):
   ```
   cd training/ner

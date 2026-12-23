@@ -57,10 +57,27 @@
 - **NER fallback for fresh clones**: the fine-tuned NER (`PrivaSight/bert-ner-in`) is produced by training and is not downloadable, so a fresh clone that only ran `npm run assets` failed every capture (`ModelFileNotFoundError`, reproduced). The NER worker now tries the fine-tuned model, then `Xenova/bert-base-NER`, and reports which one it loaded (side panel: `[ner wasm (model), ...]`). `npm run assets` can fetch the fine-tuned files from `PRIVASIGHT_NER_URL` if they are ever published.
 - **Layer ablation without new builds**: every painted region already carries its `source`, and the detectors are independent with unioned regions, so recall/precision per cumulative layer set (DOM, +regex, +NER, +faces/video/OCR) is computed from one run by filtering regions. No product code switches off a layer. OCR (which runs regex + NER on image text) is counted in the last layer with faces, because it is the image path. Task success per layer would need per-layer builds and was not run.
 - **Demo model**: the recorded demo uses the scripted expert (`oracle_vlm.py`, with `ORACLE_DELAY_S=2.5` so steps are readable), stated in the captions. The privacy pipeline is the real one; the 2B model fails the login task the demo shows. The recorder can use any model.
-- **Live LoRA evaluation path**: vLLM is not always available on free GPUs, so `training/serve_hf.py` serves the base model and the adapter from one loaded model (Transformers + PEFT, 4-bit as in training) behind the OpenAI API; `make_kaggle_bundle.py` adds a serving notebook with a Cloudflare quick tunnel. `run_eval.py` expands `${VAR}` in `base_url` and starts Ollama only for conditions that use it. Not run yet (no GPU here).
+- **Live LoRA evaluation path**: vLLM is not always available on free GPUs, so `training/serve_hf.py` serves the base model and the adapter from one loaded model (Transformers + PEFT, 4-bit as in training) behind the OpenAI API; `make_kaggle_bundle.py` adds a serving notebook with a Cloudflare quick tunnel. `run_eval.py` expands `${VAR}` in `base_url` and starts Ollama only for conditions that use it. Run on Kaggle afterwards (last entry).
 - **Python dependencies**: one root `requirements.txt` for everything that runs without a GPU, with lower bounds (the exact versions used were not recorded); Node dependencies stay pinned by the lockfiles.
 - **Ollama Modelfiles** for the 8k-context models are now in `eval/ollama/` (the baselines used them, but they were not in the repository).
 - **CI**: GitHub Actions runs the Python and extension unit tests, typecheck, build and the clean-code check. The browser checks stay local (headed Chromium, 440 MB of assets).
 - **Phase 10 verification environment**: the demo and the ablation were produced in a Linux container (Chromium under Xvfb, WASM, software GL) with the built `extension/dist`; recall, precision and leakage there match the Windows laptop run exactly (99.7%, 94-95%, 0 leaks), latency differs and is not reported from it.
 
 - **Live LoRA evaluation, as run**: Kaggle T4, `serve_hf.py` (4-bit NF4 as in training, greedy), Cloudflare quick tunnel to the laptop, `run_eval.py --build`. Greedy decoding was kept so base and adapter are compared without sampling noise; the cost is that 3 runs per task add little information. The Phase 6 Ollama baselines used the pre-Phase 9 `dist-clean` build; the Phase 10 runs rebuilt both builds first.
+
+## Phase 11 decisions
+
+- **Fail closed**: what no detector can read is hidden, not sent. Iframes are painted black; images over the OCR budget are blurred until a later step has read them.
+- **Shadow DOM is read, not blacked out**: whole applications live inside web components, so hiding them would make the agent useless. `chrome.dom.openOrClosedShadowRoot` also reaches closed roots.
+- **No prompt or payload change on the test sites**: the fixes were accepted only after 225 captures gave byte-identical payloads and screenshots, so the Phase 6-10 results did not have to be re-run.
+- **CORS**: the agent server answers browsers only for `chrome-extension://` origins (it was `*`, so any web page could have cleared the audit log).
+- **Default model** is the README's `qwen3-vl-2b-instruct-8k`; the old default (`qwen3-vl:4b`) is a thinking model that returns empty answers.
+- **Named secrets**: the panel can store any `{SECRET:name}`. The protocol, prompt and vault supported it since Phase 3, but there was no way to enter one.
+
+## Phase 12 decisions
+
+- **Word list against false names**: it trades a little recall for usable pages. A person known only by an ordinary word that is not in the name lists ("Brown" without a title) is not hidden. "Mr Brown", "K. Brown" and "James Brown" are.
+- **Place names stay hidden by default**; the user can turn that off for public pages. Postal addresses are always hidden.
+- **Unchecked means hidden**: when a detector crashes, pictures are blurred. When the name model fails twice, the step fails.
+- **New-tab links open in the same tab**, because Chrome blocks pop-ups from synthetic clicks.
+- **No trusted input through `chrome.debugger`**: it would make clicks look real to more sites, but it needs a far stronger permission.

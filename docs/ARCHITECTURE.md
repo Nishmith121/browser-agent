@@ -98,9 +98,14 @@ and mirrored in the text payload.
 | B. Regex | Aadhaar (Verhoeff), PAN (4th letter), Indian phone, email, card (Luhn), IFSC, account and DOB (keyword within ±40 characters), Indian addresses, currency (off by default) | `redaction/regex.ts`; longest span wins | `regex` |
 | B. NER | person names, locations (organisations only if they look like a person) | BERT token classifier (fine-tuned on Indian names, int8 ONNX, Transformers.js in a worker), whole-word widening, UI-vocabulary stoplist | `ner` |
 | C. Faces | faces in the screenshot and in every image | MediaPipe BlazeFace short-range, box +15%, IoU merge; every `<video>` blurred by default | `face` |
-| OCR fallback | PII inside `<img>`/`<canvas>` | Tesseract.js, then regex + NER on the OCR lines; at most 3 images per step, cached by pixel fingerprint | `ocr` |
+| OCR fallback | PII inside `<img>`/`<canvas>` | Tesseract.js, then regex + NER on the OCR lines; at most 3 new images per step (cached by a hash of all pixels); images still unread are blurred until a later step reads them | `ocr` |
+| Embedded documents | `<iframe>`, `<embed>`, `<object>` | painted black: they are separate documents that no detector can read | `dom` |
 
-Input fields holding ordinary values (a typed name or phone) are read locally, checked by regex and NER, and if they hold
+The snapshot covers the page and every shadow root in it, open or closed (`chrome.dom`). Text longer than the NER model's 512-token
+window is scored in overlapping pieces. Strings that are not page text (title, aria-labels, placeholders) go through the NER model
+too, and a name found in one place is redacted wherever else it occurs.
+
+Input fields holding ordinary values (a typed name or phone, the shown option of a `<select>`) are read locally, checked by regex and NER, and if they hold
 PII the whole field is painted and only `[TYPE_n]` is sent.
 
 **Defence in depth.** (1) Values are removed before the payload is built; (2) the leak guard re-checks the final JSON string;
@@ -123,9 +128,13 @@ Placeholders the model may use:
 
 ## 5. Hardening (Phase 9)
 
-- **Origins**: the agent acts only on `http://localhost:8080` plus exact origins added in Settings; it refuses every other tab, and `navigate` is same-origin.
+- **Origins**: the agent acts only on `http://localhost:8080` plus exact origins added in Settings (or with *Allow the current site*); it refuses every other tab, and `navigate` only reaches allowed origins.
+- **Tabs**: a screenshot shows the visible tab, so the task's tab is brought to the front first and the picture is discarded unless it was in front before and after. New-tab links open in the same tab; a tab opened by the page is followed if its site is allowed.
+- **Real pages**: ARIA widgets and rich text editors are listed and usable; elements behind a dialog or scrolled out of a panel are left out; at most 150 elements are sent; the agent waits until the page stops changing after an action.
 - **Service-worker death**: loop state is saved after every step; a Chrome alarm wakes a killed worker and `resumeInterrupted()` continues. An action that was in flight is recorded as "interrupted: look at the screen" so it is not blindly repeated.
-- **ask_user**: pauses with the placeholder map kept; the user's answer is sanitised like the task text.
+- **ask_user**: pauses with the placeholder map kept; the user's answer is sanitised like the task text. A missing vault secret pauses the same way, so the user can add it and continue.
+- **Stop**: cancels the model request at once; an answer that arrives anyway is not acted on. A waiting task can be stopped too.
+- **Manual capture** is refused while a task runs, because it would reset the task's placeholders.
 - **Stuck loop**: the same action three times in a row pauses with a question.
 - **Errors**: server unreachable, model timeout (no retry), HTTP errors, closed tab, blocked origin all end the task with a plain message.
 
@@ -134,6 +143,7 @@ Placeholders the model may use:
 | Script | Measures |
 |---|---|
 | `eval/phase1..4_*.mjs`, `phase9_check.mjs` | Acceptance checks per phase (capture, Privacy view, login with a vault secret, structured recall, placeholder round trip, hardening) |
+| `eval/phase11_check.mjs` | Page structures the synthetic sites do not have (iframes, shadow DOM, selects, titles, long text, many images) and loop faults (stop, missing secret) |
 | `eval/phase5_eval.mjs` | Recall per category, pixel check, precision, leakage in the outgoing JSON, local latency (WebGPU/WASM), **layer ablation** |
 | `eval/run_eval.py` → `run_tasks.mjs` → `report.py` | Live task success over 32 task YAMLs × conditions × 3 runs, steps, latency, leakage from the server log |
 | `eval/run_all.py` | The full check suite (no GPU, scripted model), run twice for the Phase 9 acceptance |
@@ -151,6 +161,7 @@ The **unsafe clean-screens baseline** exists only as an evaluation build (`npm r
   Qwen3-VL-2B (Kaggle T4). Served for live evaluation by vLLM (`--enable-lora`) or `serve_hf.py`.
 - **NER** (`training/ner/`): 24k synthetic UI snippets with Indian names, fine-tune of `dslim/bert-base-NER`, int8 ONNX export
   straight into the extension's model folder. Without it the extension falls back to `Xenova/bert-base-NER`.
+- **Ordinary words** (`offscreen/commonWords.ts`, 7,508 words generated by `scripts/gen-common-words.py`) are never treated as names; given names and Indian surnames are excluded from that list.
 
 ## 8. Where data lives
 
@@ -166,5 +177,6 @@ The **unsafe clean-screens baseline** exists only as an evaluation build (`npm r
 ## 9. Limits
 
 Chromium only (see `FIREFOX.md`); the VLM runs on a server, not the device; names in free prose and non-Latin scripts are
-less well covered than structured PII; OCR can misread characters and is capped at three images per step; the agent acts only
+less well covered than structured PII; OCR can misread characters; text in CSS-generated content is not read; in Indian
+scripts only names after a title or a name label are found; the agent cannot act inside iframes; the agent acts only
 on allowed origins and does not handle CAPTCHAs or payments.
