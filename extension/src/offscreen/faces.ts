@@ -59,13 +59,49 @@ function merge(boxes: Box[]): Box[] {
  * Faces in screenshot pixels. Two passes: the whole screenshot (downscaled), then each image/video
  * crop upscaled, because a face in a 150 px photo is tiny in a 1280 px screenshot.
  */
-export function detectFaces(shot: ImageBitmap, mediaPx: Box[]): Box[] {
+const HUGE = 0.2; // share of the screenshot above which a full-page detection is not taken at its word
+
+/**
+ * A page shows faces only inside images, videos and backgrounds. A full-page detection that touches none of them is page
+ * furniture; one that covers a large part of the page (it happens on grids of pictures) is reduced to the pictures it covers.
+ */
+export function onMedia(face: Box, mediaPx: Box[], shotArea: number): Box[] {
+  const hit = mediaPx.flatMap((m) => {
+    const x = Math.max(face[0], m[0]), y = Math.max(face[1], m[1]);
+    const w = Math.min(face[0] + face[2], m[0] + m[2]) - x, h = Math.min(face[1] + face[3], m[1] + m[3]) - y;
+    return w > 0 && h > 0 ? [[x, y, w, h] as Box] : [];
+  });
+  if (!hit.length) return [];
+  return face[2] * face[3] > HUGE * shotArea ? hit : [face];
+}
+
+/** detectFaces, or null when the detector crashed. It is then rebuilt, and the caller must hide every picture. */
+export async function safeFaces(base: string, shot: ImageBitmap, mediaPx: Box[]): Promise<Box[] | null> {
+  try {
+    return detectFaces(shot, mediaPx);
+  } catch (e) {
+    console.warn("[faces] detector failed, restarting it", e);
+    try {
+      detector?.close();
+    } catch {
+      // already gone
+    }
+    await initFaces(base, faceDelegate);
+    try {
+      return detectFaces(shot, mediaPx);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function detectFaces(shot: ImageBitmap, mediaPx: Box[]): Box[] {
   const found: Box[] = [];
 
   const k = Math.min(1, FULL_MAX_SIDE / Math.max(shot.width, shot.height));
   const full = new OffscreenCanvas(Math.round(shot.width * k), Math.round(shot.height * k));
   full.getContext("2d")!.drawImage(shot, 0, 0, full.width, full.height);
-  for (const [x, y, w, h] of run(full)) found.push([x / k, y / k, w / k, h / k]);
+  for (const [x, y, w, h] of run(full)) found.push(...onMedia([x / k, y / k, w / k, h / k], mediaPx, shot.width * shot.height));
 
   for (const [mx, my, mw, mh] of mediaPx) {
     if (mw < 40 || mh < 40) continue;

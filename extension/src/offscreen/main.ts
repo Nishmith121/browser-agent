@@ -1,6 +1,6 @@
 import { detectPII } from "../redaction/regex";
 import type { Box, Category, Detected, MediaBox } from "../shared/types";
-import { detectFaces, faceDelegate, initFaces } from "./faces";
+import { faceDelegate, initFaces, safeFaces } from "./faces";
 import { initNer, nerDevice, nerModel, recognise, tuning, type NerEntity } from "./ner";
 import { initOcr, ocrBoxes } from "./ocr";
 
@@ -26,6 +26,8 @@ export interface MlResult {
   ner: { id: number; entities: NerEntity[] }[];
   /** PII read out of images/canvases by OCR, as boxes (CSS px). */
   ocr: { category: Category; bbox: Box }[];
+  /** Images over this step's OCR budget (CSS px): not read, so they must be hidden. */
+  unread: Box[];
   backend: { ner: string; face: string; nerModel?: string };
   timingMs: Record<string, number>;
   nerStats: { nodes: number; cacheHits: number; chunks: number };
@@ -42,7 +44,7 @@ export interface MlConfig {
 
 const base = chrome.runtime.getURL("");
 const OCR_ID = 2_000_000; // text id offset for OCR lines sent to the NER model
-const OCR_MAX_REGIONS = 3; // OCR is the slowest detector: at most this many images per step
+const OCR_MAX_REGIONS = 3; // OCR is the slowest detector: at most this many new images per step; the rest stay hidden until read
 
 // Offscreen documents only get chrome.runtime, so the config arrives in the first message.
 // NER defaults to WASM/int8: measured faster at p95 and no shader warm-up than WebGPU/fp16 (docs/PROGRESS.md).
@@ -57,14 +59,20 @@ function ensureReady(cfg: MlConfig = {}): Promise<void> {
   return readyP;
 }
 
+/** The part of a box that is inside the screenshot: an image half scrolled away has no pixels outside it. */
+const clipTo = ([x, y, w, h]: Box, s: ImageBitmap): Box => {
+  const l = Math.max(0, x), t = Math.max(0, y);
+  return [l, t, Math.min(s.width, x + w) - l, Math.min(s.height, y + h) - t];
+};
+
 const inside = (face: Box, box: Box) => {
   const cx = face[0] + face[2] / 2, cy = face[1] + face[3] / 2;
   return cx >= box[0] && cx <= box[0] + box[2] && cy >= box[1] && cy <= box[1] + box[3];
 };
 
 /** Detections in OCR lines -> word boxes (screenshot px). Regex first, then the NER model on the line text. */
-async function ocrRegions(shot: ImageBitmap, targets: Box[]): Promise<{ category: Category; bbox: Box }[]> {
-  const lines = await ocrBoxes(shot, targets);
+async function ocrRegions(shot: ImageBitmap, targets: Box[]): Promise<{ found: { category: Category; bbox: Box }[]; unread: Box[] }> {
+  const { lines, unread } = await ocrBoxes(shot, targets, OCR_MAX_REGIONS);
   const { byId } = await recognise(lines.map((l, i) => ({ id: OCR_ID + i, text: l.text })));
   const out: { category: Category; bbox: Box }[] = [];
   lines.forEach((ln, i) => {
@@ -81,7 +89,7 @@ async function ocrRegions(shot: ImageBitmap, targets: Box[]): Promise<{ category
       out.push({ category: s.category, bbox: [x1, y1, x2 - x1, y2 - y1] });
     }
   });
-  return out;
+  return { found: out, unread };
 }
 
 async function run(m: MlRequest): Promise<MlResult> {
@@ -99,7 +107,9 @@ async function run(m: MlRequest): Promise<MlResult> {
   lap("decode", t0);
 
   t0 = performance.now();
-  const facesPx = detectFaces(shot, m.media.map((b) => toPx(b.bbox)));
+  const pictures = m.media.filter((b) => b.kind !== "frame").map((b) => clipTo(toPx(b.bbox), shot)).filter((b) => b[2] >= 1 && b[3] >= 1);
+  const checked = await safeFaces(base, shot, pictures);
+  const facesPx = checked ?? [];
   lap("face", t0);
 
   t0 = performance.now();
@@ -108,18 +118,21 @@ async function run(m: MlRequest): Promise<MlResult> {
 
   // OCR: canvases and images that hold no face (a photo has no text to read).
   let ocr: MlResult["ocr"] = [];
+  let unread: Box[] = checked ? [] : pictures.map(toCss); // no face check: hide every picture
   const targets = m.config?.ocr === false
     ? []
     : m.media
-        .filter((b) => (b.kind === "canvas" || b.kind === "img") && b.bbox[2] >= 60 && b.bbox[3] >= 24)
-        .map((b) => toPx(b.bbox))
+        .filter((b) => (b.kind === "canvas" || b.kind === "img") && !b.hasText && b.bbox[2] >= 60 && b.bbox[3] >= 24)
+        .map((b) => clipTo(toPx(b.bbox), shot))
+        .filter((px) => px[2] >= 8 && px[3] >= 8)
         .filter((px) => !facesPx.some((f) => inside(f, px)))
-        .sort((a, b) => b[2] * b[3] - a[2] * a[3])
-        .slice(0, OCR_MAX_REGIONS);
+        .sort((a, b) => b[2] * b[3] - a[2] * a[3]);
   if (targets.length) {
     t0 = performance.now();
     // OCR word boxes are tight around the glyphs: pad them so ascenders/descenders and small misalignments stay covered.
-    ocr = (await ocrRegions(shot, targets)).map((r) => {
+    const read = await ocrRegions(shot, targets);
+    unread.push(...read.unread.map(toCss));
+    ocr = read.found.map((r) => {
       const [x, y, w, h] = toCss(r.bbox);
       return { category: r.category, bbox: [x - 5, y - 6, w + 10, h + 12] as Box };
     });
@@ -131,6 +144,7 @@ async function run(m: MlRequest): Promise<MlResult> {
     faces: facesPx.map(toCss),
     ner: [...byId].map(([id, entities]) => ({ id, entities })),
     ocr,
+    unread,
     backend: { ner: nerDevice, face: faceDelegate, nerModel },
     timingMs: t,
     nerStats: { nodes: stats.nodes, cacheHits: stats.cacheHits, chunks: stats.chunks },

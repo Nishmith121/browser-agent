@@ -1,3 +1,32 @@
+import { COMMON_WORDS } from "./commonWords";
+
+/** Longest text given to the NER model at once. It reads 512 word pieces and silently ignores the rest. */
+export const MAX_SEGMENT = 600;
+
+/** Splits long text at spaces into overlapping pieces, so nothing is past the model's window and no name is cut in every piece. */
+export function segments(text: string, max = MAX_SEGMENT, overlap = 80): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  const spaceBefore = (at: number, floor: number) => {
+    for (let i = at; i > floor; i--) if (/\s/.test(text[i])) return i;
+    return at; // no space to cut at
+  };
+  for (let start = 0; ; ) {
+    if (text.length - start <= max) return [...out, { start, end: text.length }];
+    const end = spaceBefore(start + max, start + max / 2);
+    out.push({ start, end });
+    start = spaceBefore(end - overlap, start + 1);
+  }
+}
+
+/** Entities of overlapping pieces: where two overlap, the longer one is the uncut one. */
+export function mergeOverlaps<T extends { start: number; end: number }>(found: T[]): T[] {
+  const kept: T[] = [];
+  for (const e of [...found].sort((a, b) => b.end - b.start - (a.end - a.start))) {
+    if (!kept.some((k) => e.start < k.end && k.start < e.end)) kept.push(e);
+  }
+  return kept.sort((a, b) => a.start - b.start);
+}
+
 /** Pure helpers for turning token-classification output into character spans (unit-tested). */
 
 export interface RawEntity {
@@ -95,6 +124,17 @@ const UI_WORDS = new Set(
     "emergency leave type reason casual sick earned department preferred upcoming appointment medical record notes note chat weekly sync my your the a an of and or for on at by with").split(" "),
 );
 
+const TITLES = /(?:^|[^\p{L}])(?:mr|mrs|ms|miss|dr|prof|sir|shri|smt)\.?\s*$/iu;
+
+/** True when every word is an ordinary English word ("Small", "Recent changes"), so it is not a name. "Mr Brown" and "K. Brown" are. */
+export function isOrdinary(value: string, before = ""): boolean {
+  if (TITLES.test(before) || /(?:^|\s)\p{Lu}\./u.test(value)) return false;
+  const words = value.split(/[^\p{L}\p{M}]+/u).filter(Boolean);
+  if (words.length > 1 && TITLES.test(`${words[0]} `)) return false;
+  // One letter: the "s" of "today's", or "A"; an initial has a full stop and was handled above.
+  return words.length > 0 && words.every((w) => w.length === 1 || COMMON_WORDS.has(w.toLowerCase()));
+}
+
 /** True when every word is generic UI vocabulary (so the entity is a label, not a person or place). */
 export function isUiVocabulary(value: string): boolean {
   const words = value.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
@@ -109,7 +149,7 @@ export function promoteWholeNode(text: string, ents: { start: number; end: numbe
   const t = text.trim();
   const words = t.split(/\s+/);
   if (words.length < 2 || words.length > 3 || !ents.length) return null;
-  if (hasOrgWord(t) || isUiVocabulary(t)) return null;
+  if (hasOrgWord(t) || isUiVocabulary(t) || isOrdinary(t)) return null;
   if (!words.every((w) => /^\p{Lu}[\p{Ll}'.-]+$/u.test(w))) return null;
   const start = text.indexOf(t);
   return { start, end: start + t.length };
