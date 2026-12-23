@@ -36,6 +36,10 @@ const KEYWORDS: Record<string, Category> = {
   dob: "DOB",
 };
 
+// A "show password" toggle turns the field into type=text, so the name or label has to give it away.
+const PASSWORD_WORDS = new Set(["password", "passwd", "pwd", "passcode", "passphrase"]);
+const NOT_TYPED = new Set(["checkbox", "radio", "button", "submit", "reset", "image"]); // e.g. the "Show password" checkbox itself
+
 const PHRASES: Array<[string, Category]> = [["security answer", "SECURITY_ANSWER"]];
 
 function tokens(s: string): string[] {
@@ -52,6 +56,7 @@ export function classifyField(a: FieldAttrs): Category | null {
     if (AUTOCOMPLETE[t]) return AUTOCOMPLETE[t];
   }
   const words = tokens([a.name, a.id, a.ariaLabel, a.placeholder, a.label].filter(Boolean).join(" "));
+  if (!NOT_TYPED.has((a.type ?? "").toLowerCase()) && words.some((w) => PASSWORD_WORDS.has(w))) return "PASSWORD";
   for (const w of words) {
     if (KEYWORDS[w]) return KEYWORDS[w];
   }

@@ -1,5 +1,5 @@
-import type { Category } from "../shared/types";
-import { detectPII, type DetectOptions, type Span } from "./regex";
+import type { Category, Detected } from "../shared/types";
+import { asciiDigits, detectPII, type DetectOptions, type Span } from "./regex";
 
 /**
  * Session redaction map (placeholder <-> real value). The same value always gets the same
@@ -35,6 +35,14 @@ export class RedactionMap {
   /** Every original value seen this session (for the leak guard). */
   originals(): string[] {
     return Object.values(this.values);
+  }
+
+  /** Names and places found so far: no regex can find them again, so later text is searched for these exact values. */
+  entities(): Detected[] {
+    return Object.entries(this.values).flatMap(([ph, value]) => {
+      const category = /^\[([A-Z_]+)_\d+\]$/.exec(ph)?.[1];
+      return category && LEARNED.has(category) && value.length >= 3 ? [{ start: 0, end: value.length, category: category as Category, value }] : [];
+    });
   }
 
   toJSON(): Record<string, string> {
@@ -101,7 +109,8 @@ export function tokenRegex(value: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu");
 }
 
-function normalise(category: Category, value: string): string {
+function normalise(category: Category, raw: string): string {
+  const value = asciiDigits(raw);
   switch (category) {
     case "AADHAAR":
     case "CARD":

@@ -15,7 +15,8 @@ export function leakGuard(json: string, secrets: Secrets, known: string[] = []):
   const hits: string[] = [];
   for (const [name, value] of Object.entries(secrets)) {
     if (value.length < MIN_SECRET_LEN) continue;
-    if (json.includes(value) || flat.includes(strip(value))) hits.push(name);
+    const escaped = JSON.stringify(value).slice(1, -1); // quotes and backslashes look different inside a JSON string
+    if (json.includes(value) || json.includes(escaped) || flat.includes(strip(value))) hits.push(name);
   }
   // Every real value this session replaced with a placeholder (names and locations found by the NER model
   // included) must be gone from what is about to be sent.

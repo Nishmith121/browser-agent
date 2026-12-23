@@ -5,6 +5,9 @@ export type Secrets = Record<string, string>;
 /** Shorter values are too ambiguous to scan for (would block everything). */
 export const MIN_SECRET_LEN = 4;
 
+/** Names usable in {SECRET:<name>}. */
+export const SECRET_NAME = /^[A-Za-z0-9_-]+$/;
+
 const KEY = "vault";
 
 export async function loadSecrets(): Promise<Secrets> {

@@ -46,6 +46,10 @@ export function luhnValid(num: string): boolean {
   return sum % 10 === 0;
 }
 
+/** Digits of Indian scripts (Devanagari to Malayalam) as 0-9. One character stays one character, so offsets are unchanged. */
+export const asciiDigits = (s: string) =>
+  s.replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/g, (c) => String((c.charCodeAt(0) - 0x966) % 0x80));
+
 const digits = (s: string) => s.replace(/\D/g, "");
 
 // ---- detectors ---------------------------------------------------------------------------
@@ -89,9 +93,21 @@ const ADDRESS_STREET = new RegExp(
 const ACCOUNT_KW = /\b(?:account|acct|a\/c)\b/i;
 const DOB_KW = /\b(?:dob|date of birth|birth|born)\b/i;
 
-const PRIORITY: Category[] = ["CARD", "ADDRESS", "AADHAAR", "PAN", "EMAIL", "IFSC", "PHONE", "ACCOUNT", "DOB", "AMOUNT"];
+// Names in Indian scripts have no capitals and the NER model does not read them. The cases that can be told without a model:
+// after a title ("श्री", "ಶ್ರೀಮತಿ") and after a "Name" label. Hindi/Marathi, Kannada, Tamil, Telugu, Malayalam, Bengali, Gujarati.
+const INDIC_WORD = "[\\u0900-\\u0d7f\\u200c\\u200d]{2,}";
+const INDIC_NAME = `${INDIC_WORD}(?:[ ]${INDIC_WORD}){0,2}`;
+const INDIC_TITLE = "(?:श्रीमती|श्री|सुश्री|डॉ\\.?|ಶ್ರೀಮತಿ|ಶ್ರೀ|ಡಾ\\.?|திருமதி|திரு|శ్రీమతి|శ్రీ|ശ്രീമതി|ശ്രീ|শ্রীমতী|শ্রী|શ્રીમતી|શ્રી)";
+const INDIC_LABEL = "(?:पूरा नाम|नाम|नाव|ಹೆಸರು|பெயர்|పేరు|പേര്|নাম|નામ)";
+const TITLED_NAME = new RegExp(`(?<=(?<![\\u0900-\\u0d7f])${INDIC_TITLE}[ ])${INDIC_NAME}`, "gu");
+const LABELLED_NAME = new RegExp(`(?<=(?<![\\u0900-\\u0d7f])${INDIC_LABEL}[ ]?[:：-][ ]?)${INDIC_NAME}`, "gu");
+const LABEL_BEFORE = new RegExp(`(?<![\\u0900-\\u0d7f])${INDIC_LABEL}[ ]?[:：-]?[ ]*$`, "u");
+const ONLY_NAME = new RegExp(`^${INDIC_NAME}$`, "u");
 
-export function detectPII(text: string, opts: DetectOptions = {}): Span[] {
+const PRIORITY: Category[] = ["CARD", "ADDRESS", "AADHAAR", "PAN", "EMAIL", "IFSC", "PHONE", "ACCOUNT", "DOB", "NAME", "AMOUNT"];
+
+export function detectPII(original: string, opts: DetectOptions = {}): Span[] {
+  const text = asciiDigits(original);
   const c: Candidate[] = [
     ...scan(text, CARD, "CARD", (m) => {
       const d = digits(m);
@@ -111,6 +127,8 @@ export function detectPII(text: string, opts: DetectOptions = {}): Span[] {
     const ctx = (s: Span) =>
       (opts.before ?? "").slice(-40) + text.slice(Math.max(0, s.start - 40), s.start) +
       " " + text.slice(s.end, s.end + 40) + (opts.after ?? "").slice(0, 40);
+    c.push(...scan(text, TITLED_NAME, "NAME"), ...scan(text, LABELLED_NAME, "NAME"));
+    if (LABEL_BEFORE.test(opts.before ?? "") && ONLY_NAME.test(text)) c.push({ start: 0, end: text.length, category: "NAME", value: text });
     for (const s of scan(text, LONG_DIGITS, "ACCOUNT")) if (ACCOUNT_KW.test(ctx(s))) c.push(s);
     for (const rx of DATES) {
       for (const s of scan(text, rx, "DOB")) if (DOB_KW.test(ctx(s))) c.push(s);
@@ -121,5 +139,5 @@ export function detectPII(text: string, opts: DetectOptions = {}): Span[] {
   c.sort((a, b) => b.end - b.start - (a.end - a.start) || PRIORITY.indexOf(a.category) - PRIORITY.indexOf(b.category));
   const kept: Span[] = [];
   for (const s of c) if (!kept.some((k) => s.start < k.end && k.start < s.end)) kept.push(s);
-  return kept.sort((a, b) => a.start - b.start);
+  return kept.sort((a, b) => a.start - b.start).map((s) => ({ ...s, value: original.slice(s.start, s.end) }));
 }
