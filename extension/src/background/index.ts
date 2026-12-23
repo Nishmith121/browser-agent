@@ -1,6 +1,7 @@
 import { WATCHDOG, agentStatus, isRunning, replyToAgent, resumeInterrupted, runTask, stopTask } from "./agent";
 import { syncContentScripts } from "./capture";
 import { warmUp } from "./ml";
+import { getSettings } from "../shared/settings";
 import { observe } from "./observe";
 import { resetMap } from "./session";
 
@@ -20,19 +21,35 @@ chrome.alarms.onAlarm.addListener((a) => {
 // If the previous worker was killed in the middle of a task, continue it.
 void resumeInterrupted().catch((e) => console.warn("[agent] resume failed", e));
 
+/** Is the agent server up, and does it have its model? Carries no page data. */
+async function serverHealth(): Promise<{ up: boolean; model?: string; modelReady?: boolean }> {
+  try {
+    const r = await fetch(`${(await getSettings()).serverUrl}/health`, { signal: AbortSignal.timeout(7000) });
+    const h = await r.json();
+    return { up: r.ok, model: h.model, modelReady: h.model_reachable === true && h.model_installed !== false };
+  } catch {
+    return { up: false };
+  }
+}
+
 type PanelMsg =
   | { type: "capture"; tabId?: number }
   | { type: "agent:start"; task: string; tabId?: number }
   | { type: "agent:stop" }
   | { type: "agent:reply"; answer: string }
-  | { type: "agent:status" };
+  | { type: "agent:status" }
+  | { type: "server:health" };
 
 chrome.runtime.onMessage.addListener((msg: PanelMsg, _sender, sendResponse) => {
   if (msg.type === "capture") {
-    // A manual capture is its own session: start with a fresh placeholder map.
-    resetMap().then(() => observe(msg.tabId)).then(
+    // A manual capture is its own session and starts with a fresh placeholder map, so it must not run during a task:
+    // the task's placeholders would be lost.
+    agentStatus().then((s) => {
+      if (s.running || s.waiting) throw new Error("A task is using the page. Stop it first; the Privacy view shows each of its steps.");
+      return resetMap();
+    }).then(() => observe(msg.tabId)).then(
       (result) => sendResponse({ ok: true, result }),
-      (e) => sendResponse({ ok: false, error: String(e) }),
+      (e) => sendResponse({ ok: false, error: String(e instanceof Error ? e.message : e) }),
     );
     return true; // async response
   }
@@ -50,6 +67,10 @@ chrome.runtime.onMessage.addListener((msg: PanelMsg, _sender, sendResponse) => {
   }
   if (msg.type === "agent:reply") {
     replyToAgent(msg.answer).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg.type === "server:health") {
+    serverHealth().then(sendResponse);
     return true;
   }
   if (msg.type === "agent:status") {

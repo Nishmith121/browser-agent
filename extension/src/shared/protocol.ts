@@ -48,7 +48,11 @@ export interface ExecuteResult {
   result: string;
 }
 
+/** Where the current step is. "see" capture, "hide" detect and redact, "check" leak guard, "ask" wait for the model, "act" on the page. */
+export type Phase = "see" | "hide" | "check" | "ask" | "act";
+
 export type AgentEvent =
+  | { type: "agent:phase"; step: number; phase: Phase }
   | { type: "agent:step"; step: number; image: string; action: Action; status: string; timings: Record<string, number>; payloadJson: string; note?: string }
   | { type: "agent:resumed"; step: number }
   | { type: "agent:end"; reason: "done" | "ask_user" | "error" | "stopped" | "step_limit"; message: string };

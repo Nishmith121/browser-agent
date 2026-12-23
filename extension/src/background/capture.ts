@@ -59,7 +59,27 @@ export async function snapshotWithRetry(tabId: number): Promise<Snapshot> {
  * ("image readback failed"). Both are transient: wait and try again instead of failing the step.
  */
 const TRANSIENT_CAPTURE = /MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND|image readback failed/;
-export async function captureWithBackoff(windowId: number): Promise<string> {
+/**
+ * Screenshot of this tab. Chrome can only capture the visible tab of a window, and the redaction boxes belong to the task's tab:
+ * if the user has switched to another tab, its content would be sent unredacted. So the tab is brought to the front first, and
+ * the picture is thrown away unless the tab was in front before and after.
+ */
+export async function captureTab(tabId: number): Promise<string> {
+  for (let i = 0; i < 4; i++) {
+    const before = await chrome.tabs.get(tabId);
+    if (!before.active) {
+      await chrome.tabs.update(tabId, { active: true });
+      await new Promise((r) => setTimeout(r, 400)); // let it paint
+      continue;
+    }
+    const shot = await captureWithBackoff(before.windowId);
+    const after = await chrome.tabs.get(tabId);
+    if (after.active && after.url === before.url) return shot;
+  }
+  throw new Error("The page could not be captured because another tab is in front. Keep the task's tab open while the agent works.");
+}
+
+async function captureWithBackoff(windowId: number): Promise<string> {
   for (let i = 0; ; i++) {
     try {
       return await chrome.tabs.captureVisibleTab(windowId, { format: "png" });

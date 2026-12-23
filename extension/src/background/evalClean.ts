@@ -3,18 +3,19 @@
 // This must never ship: the normal build contains none of this code (checked by npm run check:no-clean).
 import type { OutgoingElement, OutgoingPayload, ObserveResult } from "../shared/types";
 import { loadSecrets } from "../vault";
-import { captureWithBackoff, resolveTab, snapshotWithRetry } from "./capture";
+import { captureTab, resolveTab, snapshotWithRetry } from "./capture";
+import { offered } from "../redaction/regions";
 import { paintRedacted } from "./painter";
 
 export async function observeClean(tabId?: number): Promise<ObserveResult> {
   const t0 = performance.now();
   const tab = await resolveTab(tabId);
   const snapshot = await snapshotWithRetry(tab.id);
-  const raw = await captureWithBackoff(tab.windowId);
-  const image = await paintRedacted(raw, [], snapshot.elements, snapshot.viewport.width); // marks only
-  const elements: OutgoingElement[] = snapshot.elements.map((e) => ({
+  const raw = await captureTab(tab.id);
+  const image = await paintRedacted(raw, [], offered(snapshot), snapshot.viewport.width); // marks only
+  const elements: OutgoingElement[] = offered(snapshot).map((e) => ({
     id: e.id, tag: e.tag, type: e.type, label: e.label, text: e.text, placeholder: e.placeholder,
-    ...(e.value ? { value: e.value } : {}), bbox: e.bbox,
+    ...(e.value || e.state ? { value: e.value || e.state } : {}), bbox: e.bbox,
   }));
   const payload: OutgoingPayload = {
     url: snapshot.url,

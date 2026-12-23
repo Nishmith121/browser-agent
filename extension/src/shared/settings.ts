@@ -5,10 +5,12 @@ export interface Settings {
   stepTimeoutMs: number;
   /** Extra origins the agent may act on, besides the built-in test-site origin. Exact origins only, no wildcards. */
   extraOrigins: string[];
+  /** Hide place names found by the NER model. Postal addresses are always hidden. Off makes public pages (news, maps) usable. */
+  redactPlaces: boolean;
 }
 
 export const DEFAULT_ORIGIN = "http://localhost:8080";
-export const DEFAULTS: Settings = { serverUrl: "http://localhost:8000", maxSteps: 15, stepTimeoutMs: 180_000, extraOrigins: [] };
+export const DEFAULTS: Settings = { serverUrl: "http://localhost:8000", maxSteps: 15, stepTimeoutMs: 180_000, extraOrigins: [], redactPlaces: true };
 export const LIMITS = { maxSteps: [1, 30], stepTimeoutMs: [5_000, 600_000] } as const;
 const KEY = "settings";
 
@@ -51,6 +53,7 @@ export function validateSettings(raw: Partial<Record<keyof Settings, unknown>>):
     }
     s.extraOrigins = [...out];
   }
+  if (typeof raw.redactPlaces === "boolean") s.redactPlaces = raw.redactPlaces;
   return { settings: s, errors };
 }
 

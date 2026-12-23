@@ -43,7 +43,7 @@ describe("validateSettings", () => {
       extraOrigins: ["https://a.com/x", "https://a.com", "http://localhost:8080", "https://b.org"],
     });
     expect(errors).toEqual([]);
-    expect(settings).toEqual({ serverUrl: "http://gpu-host:8001", maxSteps: 20, stepTimeoutMs: 60_000, extraOrigins: ["https://a.com", "https://b.org"] });
+    expect(settings).toEqual({ serverUrl: "http://gpu-host:8001", maxSteps: 20, stepTimeoutMs: 60_000, extraOrigins: ["https://a.com", "https://b.org"], redactPlaces: true });
   });
   it("reports each bad field and falls back to its default", () => {
     const { settings, errors } = validateSettings({ serverUrl: "nope", maxSteps: 0, stepTimeoutMs: 1, extraOrigins: ["*", "https://ok.com"] });

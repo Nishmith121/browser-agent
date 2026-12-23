@@ -1,6 +1,7 @@
 import type { InteractiveElement, Region } from "../shared/types";
 
 const MAX_WIDTH = 1280;
+const BLURRED = new Set(["FACE", "VIDEO", "IMAGE"]); // everything else is painted black
 
 /**
  * Paints redactions on a canvas copy of the screenshot, then draws Set-of-Marks boxes on top
@@ -19,8 +20,8 @@ export async function paintRedacted(
   ctx.drawImage(bitmap, 0, 0);
   const s = bitmap.width / viewportWidth; // screenshot px per CSS px
 
-  // Faces and video: Gaussian blur (radius >= 12 px) of the region, sampled with padding so the edge blends.
-  for (const r of regions.filter((g) => g.category === "FACE" || g.category === "VIDEO")) {
+  // Faces, video and unread images: Gaussian blur (radius >= 12 px) of the region, sampled with padding so the edge blends.
+  for (const r of regions.filter((g) => BLURRED.has(g.category))) {
     const [x, y, w, h] = r.bbox.map((v) => v * s);
     const radius = Math.max(12, Math.round(Math.min(w, h) * 0.12));
     const pad = radius * 3;
@@ -36,7 +37,7 @@ export async function paintRedacted(
   }
 
   ctx.font = "bold 12px sans-serif";
-  for (const r of regions.filter((g) => g.category !== "FACE" && g.category !== "VIDEO")) {
+  for (const r of regions.filter((g) => !BLURRED.has(g.category))) {
     const [x, y, w, h] = r.bbox.map((v) => v * s);
     ctx.fillStyle = "#000";
     ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
