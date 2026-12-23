@@ -87,6 +87,15 @@ conditions:
     extension: dist
     enabled: false
 
+  # The control for the row above: the adapter trained on CLEAN screens, run live on redacted screens. If it does as well, the live
+  # gain is task learning, not redaction-awareness. Served by the same serve_hf.py (--extra-adapter privasight-2b-clean=...).
+  - name: qwen3vl-2b-loraclean-redacted
+    label: "Qwen3-VL-2B + clean-trained LoRA (HF 4-bit), redacted (control)"
+    model: privasight-2b-clean
+    base_url: ${LORA_BASE_URL}
+    extension: dist
+    enabled: false
+
   # Data generation (Phase 7), not baselines: a scripted expert (training/oracle_vlm.py) answers instead of a VLM, and the
   # server audit logs of these runs become fine-tuning data. `kind: data` keeps them out of the Phase 6 report.
   - name: oracle-redacted

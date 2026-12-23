@@ -108,6 +108,7 @@ def steps(agent_url: str) -> list[tuple[str, list[str], Path, dict | None, calla
         ("phase 4: placeholder round trip (scripted model)", [NODE, "phase4_roundtrip.mjs"], HERE, p3, rule_exit),
         ("phase 5: recall, precision, faces, leakage", [NODE, "phase5_eval.mjs", "3", ",dark,serif,large,shift", "wasm"], HERE, None, rule_phase5),
         ("phase 9: settings, guards, ask_user, resume", [NODE, "phase9_check.mjs"], HERE, None, rule_exit),
+        ("phase 11: frames, shadow DOM, selects, titles, stop, missing secrets", [NODE, "phase11_check.mjs"], HERE, None, rule_exit),
     ]
 
 

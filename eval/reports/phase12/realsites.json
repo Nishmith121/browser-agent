@@ -1,0 +1,571 @@
+{
+ "date": "2026-12-22",
+ "pages": [
+  {
+   "url": "https://www.w3.org/",
+   "ms": 3944,
+   "ok": true,
+   "blocked": "",
+   "elements": 18,
+   "named": 18,
+   "texts": 29,
+   "promptChars": 1560,
+   "regions": {
+    "NAME/ocr": 1
+   },
+   "timing": {
+    "capture": 89,
+    "ml": 3755,
+    "ml_decode": 32,
+    "ml_face": 1637,
+    "ml_ner": 1620,
+    "ml_ocr": 450,
+    "map": 0,
+    "rules": 1,
+    "paint": 64
+   }
+  },
+  {
+   "url": "https://www.iana.org/",
+   "ms": 1474,
+   "ok": true,
+   "blocked": "",
+   "elements": 15,
+   "named": 15,
+   "texts": 18,
+   "promptChars": 1489,
+   "regions": {},
+   "timing": {
+    "capture": 45,
+    "ml": 1380,
+    "ml_decode": 8,
+    "ml_face": 168,
+    "ml_ner": 1192,
+    "map": 0,
+    "rules": 0,
+    "paint": 36
+   }
+  },
+  {
+   "url": "https://www.kernel.org/",
+   "ms": 748,
+   "ok": true,
+   "blocked": "",
+   "elements": 81,
+   "named": 81,
+   "texts": 57,
+   "promptChars": 3653,
+   "regions": {
+    "NAME/ner": 6,
+    "LOCATION/ner": 1,
+    "FACE/face": 1
+   },
+   "timing": {
+    "capture": 52,
+    "ml": 636,
+    "ml_decode": 8,
+    "ml_face": 141,
+    "ml_ner": 438,
+    "ml_ocr": 27,
+    "map": 6,
+    "rules": 1,
+    "paint": 30
+   }
+  },
+  {
+   "url": "https://www.python.org/",
+   "ms": 1914,
+   "ok": true,
+   "blocked": "",
+   "elements": 24,
+   "named": 24,
+   "texts": 72,
+   "promptChars": 1872,
+   "regions": {
+    "NAME/ner": 2
+   },
+   "timing": {
+    "capture": 69,
+    "ml": 1774,
+    "ml_decode": 8,
+    "ml_face": 105,
+    "ml_ner": 1612,
+    "ml_ocr": 41,
+    "map": 2,
+    "rules": 0,
+    "paint": 48
+   }
+  },
+  {
+   "url": "https://docs.python.org/3/library/json.html",
+   "ms": 2266,
+   "ok": true,
+   "blocked": "",
+   "elements": 41,
+   "named": 40,
+   "texts": 101,
+   "promptChars": 3105,
+   "regions": {},
+   "timing": {
+    "capture": 79,
+    "ml": 2095,
+    "ml_decode": 8,
+    "ml_face": 51,
+    "ml_ner": 2027,
+    "map": 0,
+    "rules": 0,
+    "paint": 58
+   }
+  },
+  {
+   "url": "https://pypi.org/search/?q=requests",
+   "ms": 1279,
+   "ok": true,
+   "blocked": "",
+   "elements": 3,
+   "named": 2,
+   "texts": 4,
+   "promptChars": 201,
+   "regions": {
+    "NAME/ner": 1,
+    "NAME/ocr": 3
+   },
+   "timing": {
+    "capture": 50,
+    "ml": 1168,
+    "ml_decode": 9,
+    "ml_face": 169,
+    "ml_ner": 111,
+    "ml_ocr": 859,
+    "map": 4,
+    "rules": 1,
+    "paint": 42
+   }
+  },
+  {
+   "url": "https://news.ycombinator.com/",
+   "ms": 1993,
+   "ok": true,
+   "blocked": "",
+   "elements": 140,
+   "named": 139,
+   "texts": 152,
+   "promptChars": 7190,
+   "regions": {
+    "NAME/ner": 19
+   },
+   "timing": {
+    "capture": 70,
+    "ml": 1816,
+    "ml_decode": 7,
+    "ml_face": 55,
+    "ml_ner": 1741,
+    "map": 16,
+    "rules": 0,
+    "paint": 52
+   }
+  },
+  {
+   "url": "https://arxiv.org/list/cs.AI/recent",
+   "ms": 2876,
+   "ok": true,
+   "blocked": "",
+   "elements": 65,
+   "named": 64,
+   "texts": 82,
+   "promptChars": 3397,
+   "regions": {
+    "NAME/ner": 33
+   },
+   "timing": {
+    "capture": 77,
+    "ml": 2701,
+    "ml_decode": 8,
+    "ml_face": 63,
+    "ml_ner": 2500,
+    "ml_ocr": 119,
+    "map": 22,
+    "rules": 0,
+    "paint": 53
+   }
+  },
+  {
+   "url": "https://www.bbc.com/",
+   "ms": 2893,
+   "ok": true,
+   "blocked": "",
+   "elements": 23,
+   "named": 23,
+   "texts": 25,
+   "promptChars": 2010,
+   "regions": {
+    "NAME/ner": 2,
+    "LOCATION/ner": 4,
+    "FACE/face": 1
+   },
+   "timing": {
+    "capture": 243,
+    "ml": 2549,
+    "ml_decode": 16,
+    "ml_face": 314,
+    "ml_ner": 1954,
+    "ml_ocr": 245,
+    "map": 6,
+    "rules": 1,
+    "paint": 53
+   }
+  },
+  {
+   "url": "https://www.india.gov.in/",
+   "ms": 1104,
+   "ok": true,
+   "blocked": "",
+   "elements": 6,
+   "named": 6,
+   "texts": 5,
+   "promptChars": 438,
+   "regions": {
+    "LOCATION/ocr": 1
+   },
+   "timing": {
+    "capture": 131,
+    "ml": 861,
+    "ml_decode": 13,
+    "ml_face": 163,
+    "ml_ner": 205,
+    "ml_ocr": 459,
+    "map": 0,
+    "rules": 0,
+    "paint": 80
+   }
+  },
+  {
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+   "ms": 3200,
+   "ok": true,
+   "blocked": "",
+   "elements": 74,
+   "named": 73,
+   "texts": 88,
+   "promptChars": 4655,
+   "regions": {
+    "NAME/ner": 1
+   },
+   "timing": {
+    "capture": 88,
+    "ml": 3047,
+    "ml_decode": 10,
+    "ml_face": 145,
+    "ml_ner": 2811,
+    "ml_ocr": 74,
+    "map": 3,
+    "rules": 1,
+    "paint": 35
+   }
+  },
+  {
+   "url": "https://nodejs.org/en",
+   "ms": 1511,
+   "ok": true,
+   "blocked": "",
+   "elements": 49,
+   "named": 49,
+   "texts": 64,
+   "promptChars": 3109,
+   "regions": {
+    "NAME/ner": 2
+   },
+   "timing": {
+    "capture": 97,
+    "ml": 1293,
+    "ml_decode": 10,
+    "ml_face": 61,
+    "ml_ner": 1207,
+    "map": 4,
+    "rules": 0,
+    "paint": 81
+   }
+  },
+  {
+   "url": "https://rust-lang.org/",
+   "ms": 2116,
+   "ok": true,
+   "blocked": "",
+   "elements": 12,
+   "named": 12,
+   "texts": 21,
+   "promptChars": 1282,
+   "regions": {
+    "NAME/ner": 5
+   },
+   "timing": {
+    "capture": 43,
+    "ml": 2007,
+    "ml_decode": 8,
+    "ml_face": 105,
+    "ml_ner": 1872,
+    "ml_ocr": 14,
+    "map": 3,
+    "rules": 0,
+    "paint": 41
+   }
+  },
+  {
+   "url": "https://www.gutenberg.org/",
+   "ms": 2301,
+   "ok": true,
+   "blocked": "",
+   "elements": 21,
+   "named": 20,
+   "texts": 25,
+   "promptChars": 1827,
+   "regions": {
+    "NAME/ner": 36,
+    "FACE/face": 1,
+    "NAME/ocr": 1,
+    "IMAGE/ocr": 7
+   },
+   "timing": {
+    "capture": 63,
+    "ml": 2127,
+    "ml_decode": 9,
+    "ml_face": 561,
+    "ml_ner": 1385,
+    "ml_ocr": 160,
+    "map": 22,
+    "rules": 0,
+    "paint": 61
+   }
+  },
+  {
+   "url": "https://books.toscrape.com/",
+   "ms": 1393,
+   "ok": true,
+   "blocked": "",
+   "elements": 42,
+   "named": 42,
+   "texts": 50,
+   "promptChars": 2321,
+   "regions": {
+    "FACE/face": 5
+   },
+   "timing": {
+    "capture": 57,
+    "ml": 1255,
+    "ml_decode": 9,
+    "ml_face": 259,
+    "ml_ner": 968,
+    "map": 0,
+    "rules": 0,
+    "paint": 60
+   }
+  },
+  {
+   "url": "https://quotes.toscrape.com/",
+   "ms": 1041,
+   "ok": true,
+   "blocked": "",
+   "elements": 31,
+   "named": 31,
+   "texts": 35,
+   "promptChars": 1920,
+   "regions": {
+    "NAME/ner": 6
+   },
+   "timing": {
+    "capture": 43,
+    "ml": 926,
+    "ml_decode": 8,
+    "ml_face": 53,
+    "ml_ner": 855,
+    "map": 12,
+    "rules": 0,
+    "paint": 37
+   }
+  },
+  {
+   "url": "https://www.debian.org/",
+   "ms": 1803,
+   "ok": true,
+   "blocked": "",
+   "elements": 13,
+   "named": 9,
+   "texts": 14,
+   "promptChars": 681,
+   "regions": {
+    "NAME/ner": 5,
+    "FACE/face": 2,
+    "IMAGE/ocr": 1
+   },
+   "timing": {
+    "capture": 86,
+    "ml": 1559,
+    "ml_decode": 13,
+    "ml_face": 433,
+    "ml_ner": 535,
+    "ml_ocr": 560,
+    "map": 7,
+    "rules": 0,
+    "paint": 106
+   }
+  },
+  {
+   "url": "https://duckduckgo.com/",
+   "ms": 2211,
+   "ok": true,
+   "blocked": "",
+   "elements": 11,
+   "named": 11,
+   "texts": 18,
+   "promptChars": 1036,
+   "regions": {
+    "NAME/ner": 2
+   },
+   "timing": {
+    "capture": 75,
+    "ml": 2081,
+    "ml_decode": 8,
+    "ml_face": 215,
+    "ml_ner": 1813,
+    "ml_ocr": 36,
+    "map": 2,
+    "rules": 0,
+    "paint": 35
+   }
+  },
+  {
+   "url": "https://www.saucedemo.com/",
+   "ms": 296,
+   "ok": true,
+   "blocked": "",
+   "elements": 3,
+   "named": 2,
+   "texts": 10,
+   "promptChars": 286,
+   "regions": {
+    "PASSWORD/dom": 1,
+    "NAME/ner": 1
+   },
+   "timing": {
+    "capture": 29,
+    "ml": 224,
+    "ml_decode": 5,
+    "ml_face": 48,
+    "ml_ner": 167,
+    "map": 2,
+    "rules": 3,
+    "paint": 26
+   }
+  },
+  {
+   "url": "https://quilljs.com/playground/snow",
+   "ms": 567,
+   "ok": true,
+   "blocked": "",
+   "elements": 15,
+   "named": 14,
+   "texts": 46,
+   "promptChars": 1321,
+   "regions": {
+    "NAME/ner": 1,
+    "FRAME/dom": 1
+   },
+   "timing": {
+    "capture": 45,
+    "ml": 445,
+    "ml_decode": 7,
+    "ml_face": 52,
+    "ml_ner": 369,
+    "map": 2,
+    "rules": 2,
+    "paint": 48
+   }
+  }
+ ],
+ "actions": [
+  {
+   "name": "rich text editor (Lexical)",
+   "url": "https://playground.lexical.dev/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "rich text editor (ProseMirror)",
+   "url": "https://prosemirror.net/examples/basic/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "rich text editor (Trix)",
+   "url": "https://trix-editor.org/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "ARIA tabs",
+   "url": "https://www.w3.org/WAI/ARIA/apg/patterns/tabs/examples/tabs-manual/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "ARIA checkbox",
+   "url": "https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/examples/checkbox/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "ARIA switch",
+   "url": "https://www.w3.org/WAI/ARIA/apg/patterns/switch/examples/switch/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "ARIA radio group",
+   "url": "https://www.w3.org/WAI/ARIA/apg/patterns/radio/examples/radio/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "link that opens a new tab",
+   "url": "https://the-internet.herokuapp.com/windows",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "native checkbox",
+   "url": "https://the-internet.herokuapp.com/checkboxes",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "native select",
+   "url": "https://the-internet.herokuapp.com/dropdown",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "text field and textarea",
+   "url": "https://www.selenium.dev/selenium/web/web-form.html",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "React login form (saucedemo)",
+   "url": "https://www.saucedemo.com/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "React to-do list: add with Enter",
+   "url": "https://todomvc.com/examples/react/dist/",
+   "ok": true,
+   "note": "ok"
+  },
+  {
+   "name": "scrolling inside a panel",
+   "url": "https://the-internet.herokuapp.com/tinymce",
+   "ok": true,
+   "note": "ok"
+  }
+ ]
+}
