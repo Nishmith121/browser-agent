@@ -8,6 +8,8 @@ exposed through a tunnel. vLLM (training/README.md) is faster; this exists becau
 It serves two model names from ONE loaded model, so both conditions use the same weights, quantisation and decoding:
   base           the base model (adapter disabled)
   privasight-2b  base + LoRA adapter       (name set with --adapter-name)
+More adapters can be served from the same weights with --extra-adapter NAME=DIR (repeatable), e.g. the clean-trained control:
+  --extra-adapter privasight-2b-clean=results/adapter-privasight-2b-clean
 
 The agent server talks to it like to Ollama/vLLM: VLM_BASE_URL=http://<host>:8001/v1 VLM_MODEL=privasight-2b.
 Only redacted screenshots and placeholder text ever arrive here (that is the point of PrivaSight); nothing is stored.
@@ -26,6 +28,14 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 
 
+def parse_extra(spec: str) -> tuple[str, str]:
+    """NAME=DIR"""
+    name, sep, path = spec.partition("=")
+    if not sep or not name or not path:
+        raise SystemExit(f"--extra-adapter needs NAME=DIR, got {spec!r}")
+    return name, path
+
+
 def build_app(a: argparse.Namespace) -> FastAPI:
     import torch
     from PIL import Image
@@ -42,11 +52,17 @@ def build_app(a: argparse.Namespace) -> FastAPI:
         kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype)
     model = AutoModelForImageTextToText.from_pretrained(a.model, **kw)
     names = ["base"]
-    if a.adapter:
+    adapters = ([(a.adapter_name, a.adapter)] if a.adapter else []) + [parse_extra(x) for x in a.extra_adapter]
+    if adapters:
         from peft import PeftModel
 
-        model = PeftModel.from_pretrained(model, a.adapter)
-        names.append(a.adapter_name)
+        first, rest = adapters[0], adapters[1:]
+        model = PeftModel.from_pretrained(model, first[1], adapter_name=first[0])
+        for name, path in rest:
+            model.load_adapter(path, adapter_name=name)
+        names += [n for n, _ in adapters]
+        if len(set(names)) != len(names):
+            raise SystemExit(f"adapter names must be unique: {names}")
     model.eval()
     lock = asyncio.Lock()  # one generation at a time: the agent loop is sequential anyway
 
@@ -62,11 +78,13 @@ def build_app(a: argparse.Namespace) -> FastAPI:
         chat = [{"role": "system", "content": system}, {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": text}]}]
         return chat, image
 
-    def generate(chat: list[dict], image, use_adapter: bool, max_new_tokens: int) -> str:
+    def generate(chat: list[dict], image, name: str, max_new_tokens: int) -> str:
         prompt = processor.apply_chat_template(chat, add_generation_prompt=True, tokenize=False)
         batch = processor(text=[prompt], images=[image], return_tensors="pt").to(model.device)
         with torch.no_grad():
-            if a.adapter and not use_adapter:
+            if name != "base":
+                model.set_adapter(name)  # one generation at a time (see lock), so switching is safe
+            if adapters and name == "base":
                 with model.disable_adapter():
                     out = model.generate(**batch, max_new_tokens=max_new_tokens, do_sample=False)
             else:
@@ -87,7 +105,7 @@ def build_app(a: argparse.Namespace) -> FastAPI:
         conversation, image = to_chat(body["messages"])
         t0 = time.perf_counter()
         async with lock:
-            reply = await asyncio.to_thread(generate, conversation, image, name != "base", int(body.get("max_tokens") or 300))
+            reply = await asyncio.to_thread(generate, conversation, image, name, int(body.get("max_tokens") or 300))
         print(f"[{name}] {round((time.perf_counter() - t0) * 1000)} ms: {reply[:120]!r}", flush=True)
         return {"model": name, "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": reply}}]}
 
@@ -99,6 +117,7 @@ def main() -> None:
     ap.add_argument("--model", default="Qwen/Qwen3-VL-2B-Instruct")
     ap.add_argument("--adapter", default=None, help="LoRA adapter directory (e.g. runs/privasight-2b)")
     ap.add_argument("--adapter-name", default="privasight-2b")
+    ap.add_argument("--extra-adapter", action="append", default=[], metavar="NAME=DIR", help="another adapter on the same base model (repeatable)")
     ap.add_argument("--quant", choices=["4bit", "none"], default="4bit", help="4bit = the QLoRA setting the adapter was trained in")
     ap.add_argument("--max-pixels", type=int, default=1280 * 720)
     ap.add_argument("--host", default="0.0.0.0")

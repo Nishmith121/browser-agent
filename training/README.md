@@ -96,4 +96,15 @@ python final_report.py
 ```
 
 Only redacted screenshots and placeholder text cross the tunnel. The tunnel URL is still public while it runs, so stop the session afterwards.
-Not yet run: no GPU was available when this was written.
+The three conditions above were run on a Kaggle T4 (docs/RESULTS.md: 62.5% / 46.9% / 90.6%).
+
+### Open experiment: the clean-trained adapter, live
+
+This is the control that tells whether the live gain is redaction-awareness or task learning. Everything is prepared:
+
+1. `python make_kaggle_bundle.py`. It unpacks the clean-trained adapter from `result12.zip` (repository root) into
+   `results/adapter-privasight-2b-clean` and adds it to the bundle.
+2. Upload the new `kaggle/privasight_kaggle.zip` as a new version of the Kaggle dataset and run `privasight_serve.ipynb`. It now serves a third name, `privasight-2b-clean`.
+3. On the laptop: `set LORA_BASE_URL=<url>/v1`, then `cd eval && python run_eval.py --build --conditions qwen3vl-2b-loraclean-redacted && python final_report.py`.
+
+Compare its success rate with 90.6% (redacted-trained). One task is about 3 points, so only a clear gap means something.

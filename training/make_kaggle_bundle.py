@@ -61,6 +61,23 @@ def notebook_clean() -> dict:
     return nb
 
 
+def clean_adapter() -> Path | None:
+    """The clean-trained control adapter. It came back from Kaggle inside result12.zip; only its final files are unpacked."""
+    d = HERE / "results" / "adapter-privasight-2b-clean"
+    if (d / "adapter_model.safetensors").exists():
+        return d
+    src = ROOT / "result12.zip"
+    if not src.exists():
+        return None
+    with zipfile.ZipFile(src) as z:
+        for n in z.namelist():
+            _, found, rest = n.partition("runs/privasight-2b-clean/")
+            if found and rest and "/" not in rest:  # not the checkpoint-* folders (optimizer states)
+                d.mkdir(parents=True, exist_ok=True)
+                (d / rest).write_bytes(z.read(n))
+    return d if (d / "adapter_model.safetensors").exists() else None
+
+
 def notebook_serve() -> dict:
     """Phase 10: serve the base model and the trained adapter LIVE so eval/run_eval.py on the laptop can measure task success."""
     nb = notebook()
@@ -82,7 +99,9 @@ def notebook_serve() -> dict:
              "print(os.listdir('results'))"),
         code("import os, subprocess, time, re\n"
              "adapter = 'results/adapter-privasight-2b'  # packed by make_kaggle_bundle.py; or the path of a fresh training run\n"
-             "srv = subprocess.Popen(f'CUDA_VISIBLE_DEVICES=0 python serve_hf.py --model Qwen/Qwen3-VL-2B-Instruct --adapter {adapter} --port 8001 > serve.log 2>&1', shell=True)\n"
+             "clean = 'results/adapter-privasight-2b-clean'  # the clean-trained control, if the bundle has it\n"
+             "extra = f'--extra-adapter privasight-2b-clean={clean}' if os.path.exists(clean) else ''\n"
+             "srv = subprocess.Popen(f'CUDA_VISIBLE_DEVICES=0 python serve_hf.py --model Qwen/Qwen3-VL-2B-Instruct --adapter {adapter} {extra} --port 8001 > serve.log 2>&1', shell=True)\n"
              "for _ in range(180):\n"
              "    time.sleep(5)\n"
              "    if os.path.exists('serve.log') and 'Uvicorn running' in open('serve.log').read(): break\n"
@@ -95,7 +114,8 @@ def notebook_serve() -> dict:
              "    m = os.path.exists('tunnel.log') and re.search(r'https://[a-z0-9-]+\\.trycloudflare\\.com', open('tunnel.log').read())\n"
              "    if m: url = m.group(0); break\n"
              "print('On the laptop:  set LORA_BASE_URL=' + str(url) + '/v1   (Windows; export on Linux/macOS)')\n"
-             "print('Then:           cd eval && python run_eval.py --conditions qwen3vl-2b-hf-clean,qwen3vl-2b-hf-redacted,qwen3vl-2b-lora-redacted')"),
+             "print('Then:           cd eval && python run_eval.py --conditions qwen3vl-2b-hf-clean,qwen3vl-2b-hf-redacted,qwen3vl-2b-lora-redacted')\n"
+             "if extra: print('Control only:   cd eval && python run_eval.py --conditions qwen3vl-2b-loraclean-redacted')"),
         md("Keep the next cell running while the laptop evaluates (it also keeps the session from going idle). Interrupt it to stop."),
         code("import urllib.request\n"
              "while True:\n"
@@ -117,6 +137,11 @@ def main() -> None:
         adapter = HERE / "results" / "adapter-privasight-2b"  # the trained 2B adapter, for privasight_serve.ipynb
         if adapter.exists():
             n += add_tree(z, adapter, "privasight/training/results/adapter-privasight-2b")
+        clean = clean_adapter()
+        if clean:
+            n += add_tree(z, clean, "privasight/training/results/adapter-privasight-2b-clean")
+        else:
+            print("note: no clean-trained adapter (results/adapter-privasight-2b-clean or result12.zip): the live control run is not possible")
         for cond in ("redacted", "clean"):
             d = HERE / "data" / f"final_{cond}"
             if d.exists():
